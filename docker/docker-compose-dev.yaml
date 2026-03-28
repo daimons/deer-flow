@@ -57,6 +57,27 @@ services:
       retries: 6
       start_period: 15s
 
+  # ── Postgres + pgvector ────────────────────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: deerflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-deerflow}
+      POSTGRES_DB: deerflow
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ${DEER_FLOW_ROOT:-.}/migrations:/docker-entrypoint-initdb.d
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deerflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - deer-flow-dev
+    restart: unless-stopped
+
   # ── Reverse Proxy ──────────────────────────────────────────────────────
   # Routes API traffic to gateway/langgraph and (optionally) provisioner.
   # Select nginx config via NGINX_CONF:
@@ -154,6 +175,9 @@ services:
     extra_hosts:
       # For Linux: map host.docker.internal to host gateway
       - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - deer-flow-dev
     restart: unless-stopped
@@ -206,6 +230,9 @@ services:
     extra_hosts:
       # For Linux: map host.docker.internal to host gateway
       - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - deer-flow-dev
     restart: unless-stopped
@@ -215,6 +242,7 @@ volumes:
   # image build are not shadowed by the host backend/ directory mount.
   gateway-venv:
   langgraph-venv:
+  postgres-data:
 
 networks:
   deer-flow-dev:

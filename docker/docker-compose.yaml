@@ -22,6 +22,27 @@
 # Access: http://localhost:${PORT:-2026}
 
 services:
+  # ── Postgres + pgvector ────────────────────────────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: deerflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-deerflow}
+      POSTGRES_DB: deerflow
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ${DEER_FLOW_ROOT:-.}/migrations:/docker-entrypoint-initdb.d
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U deerflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - deer-flow
+    restart: unless-stopped
+
   # ── Reverse Proxy ──────────────────────────────────────────────────────────
   nginx:
     image: nginx:alpine
@@ -98,6 +119,9 @@ services:
       - ../.env
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - deer-flow
     restart: unless-stopped
@@ -150,6 +174,9 @@ services:
       - ../.env
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - deer-flow
     restart: unless-stopped
@@ -186,6 +213,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 6
+volumes:
+  postgres-data:
+
 networks:
   deer-flow:
     driver: bridge
