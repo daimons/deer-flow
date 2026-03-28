@@ -38,26 +38,32 @@ class MemoryStorage(abc.ABC):
     """Abstract base class for memory storage providers."""
 
     @abc.abstractmethod
-    def load(self, agent_name: str | None = None) -> dict[str, Any]:
-        """Load memory data for the given agent."""
+    def load(self, user_id: str | None = None, agent_name: str | None = None) -> dict[str, Any]:
+        """Load memory data for the given user and agent."""
         pass
 
     @abc.abstractmethod
-    def reload(self, agent_name: str | None = None) -> dict[str, Any]:
-        """Force reload memory data for the given agent."""
+    def reload(self, user_id: str | None = None, agent_name: str | None = None) -> dict[str, Any]:
+        """Force reload memory data for the given user and agent."""
         pass
 
     @abc.abstractmethod
-    def save(self, memory_data: dict[str, Any], agent_name: str | None = None) -> bool:
-        """Save memory data for the given agent."""
+    def save(self, memory_data: dict[str, Any], user_id: str | None = None, agent_name: str | None = None) -> bool:
+        """Save memory data for the given user and agent."""
         pass
 
 
 class FileMemoryStorage(MemoryStorage):
     """File-based memory storage provider."""
 
-    def __init__(self):
-        """Initialize the file memory storage."""
+    def __init__(self, base_dir: str | Path | None = None):
+        """Initialize the file memory storage.
+
+        Args:
+            base_dir: Optional base directory override for storing memory files.
+                      When None, the global Paths configuration is used.
+        """
+        self._base_dir = Path(base_dir).resolve() if base_dir is not None else None
         # Per-agent memory cache: keyed by agent_name (None = global)
         # Value: (memory_data, file_mtime)
         self._memory_cache: dict[str | None, tuple[dict[str, Any], float | None]] = {}
@@ -77,6 +83,13 @@ class FileMemoryStorage(MemoryStorage):
 
     def _get_memory_file_path(self, agent_name: str | None = None) -> Path:
         """Get the path to the memory file."""
+        # When a custom base_dir was provided (e.g. in tests), use it directly.
+        if self._base_dir is not None:
+            if agent_name is not None:
+                self._validate_agent_name(agent_name)
+                return self._base_dir / "agents" / agent_name.lower() / "memory.json"
+            return self._base_dir / "memory.json"
+
         if agent_name is not None:
             self._validate_agent_name(agent_name)
             return get_paths().agent_memory_file(agent_name)
@@ -102,8 +115,13 @@ class FileMemoryStorage(MemoryStorage):
             logger.warning("Failed to load memory file: %s", e)
             return create_empty_memory()
 
-    def load(self, agent_name: str | None = None) -> dict[str, Any]:
-        """Load memory data (cached with file modification time check)."""
+    def load(self, user_id: str | None = None, agent_name: str | None = None) -> dict[str, Any]:
+        """Load memory data (cached with file modification time check).
+
+        Args:
+            user_id: Ignored by FileMemoryStorage (single-file storage).
+            agent_name: If provided, loads per-agent memory file.
+        """
         file_path = self._get_memory_file_path(agent_name)
 
         try:
@@ -120,8 +138,13 @@ class FileMemoryStorage(MemoryStorage):
 
         return cached[0]
 
-    def reload(self, agent_name: str | None = None) -> dict[str, Any]:
-        """Reload memory data from file, forcing cache invalidation."""
+    def reload(self, user_id: str | None = None, agent_name: str | None = None) -> dict[str, Any]:
+        """Reload memory data from file, forcing cache invalidation.
+
+        Args:
+            user_id: Ignored by FileMemoryStorage (single-file storage).
+            agent_name: If provided, reloads per-agent memory file.
+        """
         file_path = self._get_memory_file_path(agent_name)
         memory_data = self._load_memory_from_file(agent_name)
 
@@ -133,8 +156,14 @@ class FileMemoryStorage(MemoryStorage):
         self._memory_cache[agent_name] = (memory_data, mtime)
         return memory_data
 
-    def save(self, memory_data: dict[str, Any], agent_name: str | None = None) -> bool:
-        """Save memory data to file and update cache."""
+    def save(self, memory_data: dict[str, Any], user_id: str | None = None, agent_name: str | None = None) -> bool:
+        """Save memory data to file and update cache.
+
+        Args:
+            memory_data: The memory data to save.
+            user_id: Ignored by FileMemoryStorage (single-file storage).
+            agent_name: If provided, saves to per-agent memory file.
+        """
         file_path = self._get_memory_file_path(agent_name)
 
         try:
