@@ -153,6 +153,10 @@ This gateway provides custom endpoints for models, MCP configuration, skills, an
 
     # CORS is handled by nginx - no need for FastAPI middleware
 
+    # Auth middleware
+    from app.gateway.middleware.auth import create_auth_middleware
+    app.middleware("http")(create_auth_middleware())
+
     # Include routers
     # Models API is mounted at /api/models
     app.include_router(models.router)
