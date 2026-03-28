@@ -59,6 +59,8 @@ class MemoryConfig(BaseModel):
         le=8000,
         description="Maximum tokens to use for memory injection",
     )
+    embedding_model: str = "text-embedding-004"
+    embedding_api_key: str | None = None
 
 
 # Global configuration instance
