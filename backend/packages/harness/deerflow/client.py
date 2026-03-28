@@ -493,15 +493,18 @@ class DeerFlowClient:
             ]
         }
 
-    def get_memory(self) -> dict:
+    def get_memory(self, user_id: str | None = None) -> dict:
         """Get current memory data.
+
+        Args:
+            user_id: Optional user ID to scope memory retrieval.
 
         Returns:
             Memory data dict (see src/agents/memory/updater.py for structure).
         """
         from deerflow.agents.memory.updater import get_memory_data
 
-        return get_memory_data()
+        return get_memory_data(user_id=user_id)
 
     def get_model(self, name: str) -> dict | None:
         """Get a specific model's configuration by name.
@@ -668,15 +671,18 @@ class DeerFlowClient:
     # Public API — memory management
     # ------------------------------------------------------------------
 
-    def reload_memory(self) -> dict:
+    def reload_memory(self, user_id: str | None = None) -> dict:
         """Reload memory data from file, forcing cache invalidation.
+
+        Args:
+            user_id: Optional user ID to scope memory reload.
 
         Returns:
             The reloaded memory data dict.
         """
         from deerflow.agents.memory.updater import reload_memory_data
 
-        return reload_memory_data()
+        return reload_memory_data(user_id=user_id)
 
     def get_memory_config(self) -> dict:
         """Get memory system configuration.
