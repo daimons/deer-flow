@@ -27,10 +27,14 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 
+_DEFAULT_DATABASE_URL = "postgresql://deerflow:deerflow@localhost:5432/deerflow"
+
+
 class AppConfig(BaseModel):
     """Config for the DeerFlow application"""
 
     log_level: str = Field(default="info", description="Logging level for deerflow modules (debug/info/warning/error)")
+    database_url: str = Field(default=_DEFAULT_DATABASE_URL, description="Database connection URL")
     token_usage: TokenUsageConfig = Field(default_factory=TokenUsageConfig, description="Token usage tracking configuration")
     models: list[ModelConfig] = Field(default_factory=list, description="Available models")
     sandbox: SandboxConfig = Field(description="Sandbox configuration")
@@ -91,6 +95,12 @@ class AppConfig(BaseModel):
         cls._check_config_version(config_data, resolved_path)
 
         config_data = cls.resolve_env_variables(config_data)
+
+        # Extract database_url from the database section before model_validate
+        if "database" in config_data:
+            db_section = config_data.pop("database")
+            if isinstance(db_section, dict) and "url" in db_section:
+                config_data.setdefault("database_url", db_section["url"])
 
         # Load title config if present
         if "title" in config_data:
@@ -179,7 +189,10 @@ class AppConfig(BaseModel):
     def resolve_env_variables(cls, config: Any) -> Any:
         """Recursively resolve environment variables in the config.
 
-        Environment variables are resolved using the `os.getenv` function. Example: $OPENAI_API_KEY
+        Supports two forms:
+        - ``$VAR_NAME`` — resolves to the value of ``VAR_NAME``; raises if unset.
+        - ``${VAR_NAME:-default}`` — resolves to the value of ``VAR_NAME`` if set,
+          otherwise falls back to ``default``.
 
         Args:
             config: The config to resolve environment variables in.
@@ -188,6 +201,18 @@ class AppConfig(BaseModel):
             The config with environment variables resolved.
         """
         if isinstance(config, str):
+            # Handle ${VAR:-default} syntax
+            if config.startswith("${") and config.endswith("}"):
+                inner = config[2:-1]
+                if ":-" in inner:
+                    var_name, default_value = inner.split(":-", 1)
+                    return os.getenv(var_name.strip(), default_value)
+                else:
+                    env_value = os.getenv(inner.strip())
+                    if env_value is None:
+                        raise ValueError(f"Environment variable {inner.strip()} not found for config value {config}")
+                    return env_value
+            # Handle $VAR syntax
             if config.startswith("$"):
                 env_value = os.getenv(config[1:])
                 if env_value is None:
