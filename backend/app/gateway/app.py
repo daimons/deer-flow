@@ -49,6 +49,31 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # 2. Gateway and LangGraph Server are separate processes with independent caches
     # MCP tools are lazily initialized in LangGraph Server when first needed
 
+    # Bootstrap admin user
+    import os
+
+    admin_email = os.environ.get("ADMIN_EMAIL")
+    if admin_email:
+        try:
+            import asyncpg
+
+            dsn = os.environ.get("DATABASE_URL", "postgresql://deerflow:deerflow@localhost:5432/deerflow")
+            conn = await asyncpg.connect(dsn)
+            try:
+                row = await conn.fetchrow('SELECT id FROM "user" WHERE email = $1', admin_email)
+                if row:
+                    await conn.execute(
+                        "INSERT INTO user_profile (user_id, role) VALUES ($1, 'admin') ON CONFLICT (user_id) DO UPDATE SET role = 'admin'",
+                        row["id"],
+                    )
+                    logger.info("Admin user bootstrapped: %s", admin_email)
+                else:
+                    logger.info("Admin email %s not found — sign up first", admin_email)
+            finally:
+                await conn.close()
+        except Exception:
+            logger.debug("Admin bootstrap skipped", exc_info=True)
+
     # Start IM channel service if any channels are configured
     try:
         from app.channels.service import start_channel_service
@@ -157,6 +182,10 @@ This gateway provides custom endpoints for models, MCP configuration, skills, an
     from app.gateway.middleware.auth import create_auth_middleware
     app.middleware("http")(create_auth_middleware())
 
+    # Quota middleware (runs after auth so user_id is available)
+    from app.gateway.middleware.quota import create_quota_middleware
+    app.middleware("http")(create_quota_middleware())
+
     # Include routers
     # Models API is mounted at /api/models
     app.include_router(models.router)
@@ -187,6 +216,14 @@ This gateway provides custom endpoints for models, MCP configuration, skills, an
 
     # Channels API is mounted at /api/channels
     app.include_router(channels.router)
+
+    # Token usage API is mounted at /api/usage
+    from app.gateway.routers import usage
+    app.include_router(usage.router)
+
+    # Users API is mounted at /api/users
+    from app.gateway.routers import users
+    app.include_router(users.router)
 
     from app.gateway.routers import langgraph_proxy
     app.include_router(langgraph_proxy.router)
