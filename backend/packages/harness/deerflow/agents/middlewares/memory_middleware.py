@@ -125,6 +125,14 @@ class MemoryMiddleware(AgentMiddleware[MemoryMiddlewareState]):
             print("MemoryMiddleware: No thread_id in context, skipping memory update")
             return None
 
+        # Extract user_id from configurable
+        user_id = None
+        try:
+            configurable = runtime.context.get("configurable", {})
+            user_id = configurable.get("user_id")
+        except Exception:
+            pass
+
         # Get messages from state
         messages = state.get("messages", [])
         if not messages:
@@ -144,6 +152,6 @@ class MemoryMiddleware(AgentMiddleware[MemoryMiddlewareState]):
 
         # Queue the filtered conversation for memory update
         queue = get_memory_queue()
-        queue.add(thread_id=thread_id, messages=filtered_messages, agent_name=self._agent_name)
+        queue.add(thread_id=thread_id, messages=filtered_messages, user_id=user_id, agent_name=self._agent_name)
 
         return None
