@@ -1,15 +1,19 @@
 "use client";
 
 import {
+  BarChart3Icon,
   BugIcon,
   ChevronsUpDown,
   GlobeIcon,
   InfoIcon,
+  LogOutIcon,
   MailIcon,
   Settings2Icon,
   SettingsIcon,
+  UsersIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   DropdownMenu,
@@ -26,6 +30,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { useI18n } from "@/core/i18n/hooks";
+
+import { authClient } from "@/server/better-auth/client";
 
 import { GithubIcon } from "./github-icon";
 import { SettingsDialog } from "./settings";
@@ -58,6 +64,7 @@ export function WorkspaceNavMenu() {
   const [mounted, setMounted] = useState(false);
   const { open: isSidebarOpen } = useSidebar();
   const { t } = useI18n();
+  const router = useRouter();
 
   useEffect(() => {
     setMounted(true);
@@ -96,6 +103,23 @@ export function WorkspaceNavMenu() {
                   >
                     <Settings2Icon />
                     {t.common.settings}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push("/admin/users")}
+                  >
+                    <UsersIcon />
+                    User Management
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push("/admin/usage")}
+                  >
+                    <BarChart3Icon />
+                    Token Usage
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push("/admin/knowledge")}
+                  >
+                    Knowledge Base
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <a
@@ -145,6 +169,16 @@ export function WorkspaceNavMenu() {
                 >
                   <InfoIcon />
                   {t.workspace.about}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onClick={async () => {
+                    await authClient.signOut();
+                    window.location.href = "/login";
+                  }}
+                >
+                  <LogOutIcon />
+                  Sign Out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
