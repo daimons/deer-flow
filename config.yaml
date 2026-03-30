@@ -24,7 +24,7 @@ log_level: info
 # Database Configuration
 # ============================================================================
 database:
-  url: ${DATABASE_URL:-postgresql://deerflow:deerflow@localhost:5432/deerflow}
+  url: ${DATABASE_URL:-postgresql://linjiaqian@localhost:5432/deerflow}
 
 # ============================================================================
 # Token Usage Tracking
@@ -82,11 +82,13 @@ models:
      model: claude-opus-4-6
      api_key: sk-jbhsOU4YBd1GOnSsA90d199bB6724483A2C3Ad96F16d1cA4
      base_url: https://maas.geneasy.ai
-     max_tokens: 8192
-     supports_vision: true  # Enable vision support for view_image tool
+     max_tokens: 32768
+     supports_thinking: true
+     supports_vision: true
      when_thinking_enabled:
        thinking:
          type: enabled
+         budget_tokens: 16384
 
   # Example: Google Gemini model (native SDK, no thinking support)
    - name: gemini-3.1-pro-preview
@@ -231,6 +233,7 @@ tool_groups:
   - name: file:read
   - name: file:write
   - name: bash
+  - name: knowledge
 
 # ============================================================================
 # Tools Configuration
@@ -312,6 +315,12 @@ tools:
   - name: bash
     group: bash
     use: deerflow.sandbox.tools:bash_tool
+
+  # Knowledge base search tool
+  - name: search_knowledge
+    group: knowledge
+    use: deerflow.community.knowledge_tool:search_knowledge_tool
+    description: Search uploaded documents in the knowledge base
 
 # ============================================================================
 # Tool Search Configuration (Deferred Tool Loading)
@@ -508,7 +517,7 @@ memory:
   storage_path: memory.json # Path relative to backend directory
   storage_class: deerflow.agents.memory.storage.FileMemoryStorage
   embedding_model: text-embedding-004
-  embedding_api_key: $GOOGLE_API_KEY
+  embedding_api_key: ${GOOGLE_API_KEY:-}
   debounce_seconds: 30 # Wait time before processing queued updates
   model_name: null # Use default model
   max_facts: 100 # Maximum number of facts to store
@@ -542,7 +551,7 @@ memory:
 # SQLite (file-based, single-process):
 checkpointer:
   type: postgres
-  connection_string: ${DATABASE_URL:-postgresql://deerflow:deerflow@localhost:5432/deerflow}
+  connection_string: ${DATABASE_URL:-postgresql://linjiaqian@localhost:5432/deerflow}
 #
 # PostgreSQL (multi-process, production):
 # checkpointer:
@@ -637,3 +646,17 @@ checkpointer:
 #     use: my_package:MyGuardrailProvider
 #     config:
 #       key: value
+
+# ============================================================================
+# Knowledge Base Configuration
+# ============================================================================
+knowledge:
+  enabled: true
+  embedding_model: text-embedding-004
+  embedding_dimensions: 768
+  chunk_size: 512
+  chunk_overlap: 64
+  search_top_k: 5
+  rrf_k: 60
+  auto_search: true
+  max_file_size: 104857600
