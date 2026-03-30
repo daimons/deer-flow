@@ -9,6 +9,7 @@ from app.gateway.routers import (
     agents,
     artifacts,
     channels,
+    knowledge,
     mcp,
     memory,
     models,
@@ -216,6 +217,9 @@ This gateway provides custom endpoints for models, MCP configuration, skills, an
 
     # Channels API is mounted at /api/channels
     app.include_router(channels.router)
+
+    # Knowledge base API is mounted at /api/knowledge
+    app.include_router(knowledge.router)
 
     # Token usage API is mounted at /api/usage
     from app.gateway.routers import usage
