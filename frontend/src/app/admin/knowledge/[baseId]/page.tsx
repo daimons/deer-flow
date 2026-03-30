@@ -72,7 +72,10 @@ export default function DocumentsPage() {
     if (!files || files.length === 0) return;
     setUploading(true);
     const formData = new FormData();
-    for (let i = 0; i < files.length; i++) formData.append("files", files[i]);
+    for (let i = 0; i < files.length; i++) {
+      const file = files[i];
+      if (file) formData.append("files", file);
+    }
     try {
       const resp = await fetch(`/api/knowledge/bases/${baseId}/documents`, {
         method: "POST", credentials: "include", body: formData,
