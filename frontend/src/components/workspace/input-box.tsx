@@ -2,6 +2,7 @@
 
 import type { ChatStatus } from "ai";
 import {
+  BookOpenIcon,
   CheckIcon,
   GraduationCapIcon,
   LightbulbIcon,
@@ -80,6 +81,8 @@ import {
 } from "../ui/dropdown-menu";
 
 import { useThread } from "./messages/context";
+import { KnowledgeUploadButton } from "./knowledge-upload";
+import { KnowledgePicker } from "./knowledge-picker";
 import { ModeHoverGuide } from "./mode-hover-guide";
 import { Tooltip } from "./tooltip";
 
@@ -157,6 +160,8 @@ export function InputBox({
   const [pendingSuggestion, setPendingSuggestion] = useState<string | null>(
     null,
   );
+  const [showKBPicker, setShowKBPicker] = useState(false);
+  const [selectedKB, setSelectedKB] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => {
     if (models.length === 0) {
@@ -241,6 +246,18 @@ export function InputBox({
     [onContextChange, context],
   );
 
+  const handleKBSelect = useCallback(
+    (base: { id: string; name: string }) => {
+      setSelectedKB(base);
+      setShowKBPicker(false);
+    },
+    [],
+  );
+
+  const handleKBClear = useCallback(() => {
+    setSelectedKB(null);
+  }, []);
+
   const handleSubmit = useCallback(
     async (message: PromptInputMessage) => {
       if (status === "streaming") {
@@ -253,9 +270,14 @@ export function InputBox({
       setFollowups([]);
       setFollowupsHidden(false);
       setFollowupsLoading(false);
+      // Attach knowledge base context if selected
+      if (selectedKB) {
+        (message as PromptInputMessage & { knowledgeBase?: { id: string; name: string } }).knowledgeBase = selectedKB;
+        setSelectedKB(null);
+      }
       onSubmit?.(message);
     },
-    [onSubmit, onStop, status],
+    [onSubmit, onStop, status, selectedKB],
   );
 
   const requestFormSubmit = useCallback(() => {
@@ -393,6 +415,29 @@ export function InputBox({
         onSubmit={handleSubmit}
         {...props}
       >
+        {/* Knowledge Base Picker */}
+        <div className="relative">
+          {showKBPicker && (
+            <div className="absolute bottom-full left-4 z-50 mb-2">
+              <KnowledgePicker
+                visible={showKBPicker}
+                onSelect={handleKBSelect}
+                onClose={() => setShowKBPicker(false)}
+              />
+            </div>
+          )}
+        </div>
+        {selectedKB && (
+          <div className="flex items-center gap-1 px-3 py-1">
+            <span className="text-xs text-blue-400">@{selectedKB.name}</span>
+            <button
+              onClick={handleKBClear}
+              className="text-gray-500 hover:text-white"
+            >
+              <XIcon className="size-3" />
+            </button>
+          </div>
+        )}
         {extraHeader && (
           <div className="absolute top-0 right-0 left-0 z-10">
             <div className="absolute right-0 bottom-0 left-0 flex items-center justify-center">
@@ -424,6 +469,15 @@ export function InputBox({
             </PromptInputActionMenuContent>
           </PromptInputActionMenu> */}
             <AddAttachmentsButton className="px-2!" />
+            <Tooltip content="Knowledge Base">
+              <PromptInputButton
+                className="px-2!"
+                onClick={() => setShowKBPicker(!showKBPicker)}
+              >
+                <BookOpenIcon className="size-3" />
+              </PromptInputButton>
+            </Tooltip>
+            <KnowledgeUploadButton />
             <PromptInputActionMenu>
               <ModeHoverGuide
                 mode={

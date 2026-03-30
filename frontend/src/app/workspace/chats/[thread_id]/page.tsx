@@ -63,7 +63,13 @@ export default function ChatPage() {
 
   const handleSubmit = useCallback(
     (message: PromptInputMessage) => {
-      void sendMessage(threadId, message);
+      const extraContext: Record<string, unknown> = {};
+      const msgWithKB = message as PromptInputMessage & { knowledgeBase?: { id: string; name: string } };
+      if (msgWithKB.knowledgeBase) {
+        extraContext.force_knowledge_search = true;
+        extraContext.knowledge_base_id = msgWithKB.knowledgeBase.id;
+      }
+      void sendMessage(threadId, message, Object.keys(extraContext).length > 0 ? extraContext : undefined);
     },
     [sendMessage, threadId],
   );

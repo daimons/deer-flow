@@ -1,5 +1,6 @@
 import type { Message } from "@langchain/langgraph-sdk";
 import {
+  BookOpenIcon,
   BookOpenTextIcon,
   ChevronUp,
   FolderOpenIcon,
@@ -408,6 +409,45 @@ function ToolCall({
         label={t.toolCalls.writeTodos}
         icon={ListTodoIcon}
       ></ChainOfThoughtStep>
+    );
+  } else if (name === "search_knowledge" || name === "search_knowledge_tool") {
+    let label: React.ReactNode = t.toolCalls.useTool("Knowledge Search");
+    if (typeof args.query === "string") {
+      label = `Searching knowledge base: "${args.query}"`;
+    }
+    // Parse results to extract source citations
+    const citations: { filename: string; heading?: string; score: number }[] = [];
+    if (typeof result === "string") {
+      const matches = result.matchAll(
+        /\[Source:\s*([^,\]]+?)(?:\s*\(heading:\s*([^)]+)\))?,\s*Relevance:\s*([\d.]+)\]/g,
+      );
+      for (const match of matches) {
+        citations.push({
+          filename: match[1]?.trim() ?? "",
+          heading: match[2]?.trim(),
+          score: parseFloat(match[3] ?? "0"),
+        });
+      }
+    }
+    return (
+      <ChainOfThoughtStep key={id} label={label} icon={BookOpenIcon}>
+        {citations.length > 0 && (
+          <ChainOfThoughtSearchResults>
+            {citations.map((c, idx) => (
+              <ChainOfThoughtSearchResult key={idx}>
+                <span className="text-xs">
+                  {c.filename}
+                  {c.heading ? ` · ${c.heading}` : ""}
+                  {" · "}
+                  <span className="text-muted-foreground">
+                    {(c.score * 100).toFixed(0)}%
+                  </span>
+                </span>
+              </ChainOfThoughtSearchResult>
+            ))}
+          </ChainOfThoughtSearchResults>
+        )}
+      </ChainOfThoughtStep>
     );
   } else {
     const description: string | undefined = (args as { description: string })
